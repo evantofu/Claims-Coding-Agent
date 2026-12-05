@@ -88,6 +88,14 @@ class EvalResult:
     agent_claim_id: Optional[str] = None
     error: Optional[str] = None
 
+    # Pass rules (as text, for results files)
+    PASS_RULE = "F1 >= 0.80 on (cpt, modifier) pairs and no must_not_include code"
+    STRICT_PASS_RULE = (
+        PASS_RULE
+        + "; plus every expected (cpt, modifier) pair present (alternative groups allowed)"
+        + " and every required modifier pair present"
+    )
+
     # Computed metrics
     @property
     def precision(self) -> float:
@@ -110,6 +118,23 @@ class EvalResult:
     def passed(self) -> bool:
         """Case passes if F1 >= 0.80 and no must_not_include violations."""
         return self.f1 >= 0.80 and len(self.must_not_include_violations) == 0
+
+    @property
+    def passed_strict(self) -> bool:
+        """
+        Stricter, optional rule. Reported alongside `passed`, never instead of it.
+
+        Requires the default rule AND:
+          - no false negatives: every expected (cpt, modifier) pair was produced
+            (an alternative_groups member counts for its group), and
+          - no missing required modifier pairs.
+        Extra codes are still judged only through F1 and must_not_include.
+        """
+        return (
+            self.passed
+            and not self.false_negatives
+            and not self.missing_modifiers
+        )
 
     def summary_line(self) -> str:
         status = "PASS" if self.passed else "FAIL"
