@@ -139,7 +139,7 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
                 request.url.path, request.method,
                 safe_pretty_json(redact_headers(dict(request.headers))),
                 safe_pretty_json(redact_secrets(parsed)) if parsed
-                else f"[unparsed body, {len(body_text)} chars — not logged]",
+                else (f"[unparsed body, {len(body_text)} chars — not logged]" if body_text else ""),
             )
 
         # Bridge FHIR metadata from message.metadata → params.metadata so that
