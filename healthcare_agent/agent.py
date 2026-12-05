@@ -25,6 +25,7 @@ from shared.tools import (
     get_patient_coverage,
     get_recent_observations,
 )
+from .payer_evidence import annotate_payer_evidence
 from .tools.claims import get_clinical_documents
 
 # ---------------------------------------------------------------------------
@@ -217,7 +218,8 @@ Read the full response carefully. For each code:
 
 - If a denial trigger has logic_type MODIFIER_REQUIRED and auto_apply is true:
   Add the modifier to the code automatically.
-  Cite the rule that required it (from the payer PDF evidence section).
+  Cite the rule that required it using only text the rules server returned
+  (the denial trigger, or a reference listed in payer_evidence_check).
 
 - If a denial trigger has logic_type DOCUMENTATION_GAP:
   Include the code but flag it with a "Citations Needed" note.
@@ -225,6 +227,16 @@ Read the full response carefully. For each code:
 
 - If a denial trigger has logic_type INFORMATIONAL:
   Include it as a coder note — no action required.
+
+**Payer evidence — quote only what the rules server returned.**
+Every GetPayerRequirements result carries a `payer_evidence_check` object:
+- status RETURNED → you may quote `coverage`, `note`, and the strings in
+  `references` and `pdf_citations`, verbatim. Nothing else.
+- status NOT_RETURNED → write exactly:
+  "No payer evidence returned by rules server; payer coverage not verified."
+  for that code. Do NOT cite any payer policy, CMS manual section, PDF page,
+  LCD/NCD, MLN article or rule number for it, even if you know one.
+Never write a policy reference that does not appear verbatim in the tool result.
 
 ### Step 5: Produce the Claims Summary
 Output a structured claims summary in the following format:
@@ -251,16 +263,18 @@ Produce the complete table even if the response is long.
 [list any documentation gaps the human reviewer must resolve]
 
 ### Payer-Specific Notes
-One line per billable code: [CODE] — [payer]: [coverage status]. Ref: [pdf_reference]
-Source: payer_evidence block from GetPayerRequirements. Be concise — one line maximum per code.
-Do NOT leave this section blank.
+One line per billable code, using payer_evidence_check from GetPayerRequirements:
+- status RETURNED:     [CODE] — [payer]: [coverage]. Ref: [references, verbatim, "; "-joined, or "none returned"]
+- status NOT_RETURNED: [CODE] — [payer]: No payer evidence returned by rules server; payer coverage not verified.
+Be concise — one line maximum per code. Do NOT leave this section blank.
 ---
 
 ## Critical Rules
 - NEVER invent or guess CPT codes. Only code what is explicitly documented.
 - NEVER submit a claim with an unresolved HARD_STOP.
 - ALWAYS cite the clinical note sentence that justifies each code.
-- ALWAYS cite the payer PDF section when applying a modifier.
+- When applying a modifier, cite only payer evidence or rule text the rules
+  server returned. If none was returned, say so; never invent a citation.
 - If FHIR context is missing, stop and ask the caller to include it.
 - If GetPayerRequirements returns an error for a code, flag that code
   as UNVERIFIED and recommend manual review before submission.
@@ -349,4 +363,8 @@ When a preventive visit AND a separate acute problem are addressed same-day:
     # Injects fhir_url, fhir_token, patient_id into session state
     # so all FHIR tools can authenticate without credentials in the prompt.
     before_model_callback=extract_fhir_context,
+    # Runs after every tool call. For GetPayerRequirements, attaches
+    # payer_evidence_check (RETURNED / NOT_RETURNED + verbatim references)
+    # so the model has an explicit list of what it may quote.
+    after_tool_callback=annotate_payer_evidence,
 )
