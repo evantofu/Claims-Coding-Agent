@@ -106,6 +106,41 @@ Six golden-case files cover preventive visits, Medicare wellness, pediatric care
 
 Historical reports in the repository cover different versions and case sets. They should not be treated as a current score or evidence of general clinical accuracy. See [Development and Evaluation](docs/DEVELOPMENT.md) to configure the live dependencies and regenerate results.
 
+### How to run the evaluation
+
+The evaluation calls the live agent, Gemini, the FHIR server and the rules MCP server, so it needs your own keys and test credentials. It is not an offline test suite.
+
+1. Start the rules MCP server and the claims agent (see [Installation](#installation)).
+2. Add these to `.env` in the repository root:
+
+   ```dotenv
+   HEALTHCARE_AGENT_URL=http://localhost:8001
+   EVAL_API_KEY=your-local-agent-key          # must be one of the agent's API_KEYS
+   EVAL_FHIR_URL=https://your-test-fhir-server.example/r4
+   EVAL_FHIR_TOKEN=your-short-lived-test-token
+   # Optional auto-refresh instead of a static token:
+   # EVAL_FHIR_TOKEN_URL=...  plus EVAL_FHIR_REFRESH_TOKEN, or EVAL_FHIR_CLIENT_ID + EVAL_FHIR_CLIENT_SECRET
+   ```
+
+   The agent no longer prints the FHIR token to its log, so `refresh_token.sh` can no longer pick a token up from the agent log. Get a test token from your FHIR environment, or use the token-URL refresh options above.
+
+3. From the repository root, run all six cases 25 times each (150 agent calls, about 25 minutes):
+
+   ```bash
+   python eval/chaos_run.py --iterations 25 --sleep 2 --strict --output eval/chaos_6case_25x.json
+   ```
+
+What the run reports:
+
+- **Default pass rule** (unchanged): F1 ≥ 0.80 on (CPT, modifier) pairs and no prohibited code. A call can pass while missing an expected code. The flake rate and exit code use this rule.
+- **Strict pass rule** (`--strict`, optional): the default rule, plus every expected (CPT, modifier) pair and every required modifier pair present. Report it next to the default number, not instead of it.
+- **Retries**: each iteration prints how many retries happened and why: `task_state_failed` (upstream model unavailable, retried up to 3 times with backoff) or `auth_401` (token rejected, re-sent once).
+- **Results file** (`--output`): `n_cases`, `case_ids`, `runs_per_case`, `total_calls`, `pass_rule`, `strict.pass_rule`/`strict.passes`, `retry_counts.total` and `retry_counts.by_reason`, per-case counts, and one record per call in `runs`. `total_retries` is kept for older reports and counts only `task_state_failed` retries.
+
+For a single pass over the cases, use `python eval/run_evals.py` (see [Development and Evaluation](docs/DEVELOPMENT.md)).
+
+> **Note:** [`eval/chaos_final.json`](eval/chaos_final.json) is an older **4-case** run (20 iterations, 80 calls, April 22, 2026), recorded before the six-case suite and before these fields existed. Do not compare it directly with six-case results.
+
 ### Recorded repeated-run benchmark
 
 The terminal screenshot below records **150/150 passing calls**: six scenarios run 25 times each, with **zero flakes, infrastructure failures, logic/parse failures, or infrastructure retries**.
