@@ -17,7 +17,7 @@ from starlette.requests import Request  # kept for type hints in dispatch signat
 from starlette.responses import JSONResponse
 
 from shared.fhir_hook import extract_fhir_from_payload
-from shared.logging_utils import redact_headers, safe_pretty_json, token_fingerprint
+from shared.logging_utils import redact_headers, redact_secrets, safe_pretty_json, token_fingerprint
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +138,8 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
                 "incoming_http_request path=%s method=%s headers=%s\npayload=\n%s",
                 request.url.path, request.method,
                 safe_pretty_json(redact_headers(dict(request.headers))),
-                safe_pretty_json(parsed) if parsed else body_text,
+                safe_pretty_json(redact_secrets(parsed)) if parsed
+                else f"[unparsed body, {len(body_text)} chars — not logged]",
             )
 
         # Bridge FHIR metadata from message.metadata → params.metadata so that
@@ -261,7 +262,7 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
                     logger.info(
                         "outgoing_response status=%s content_type=%s\nbody=\n%s",
                         response.status_code, content_type,
-                        safe_pretty_json(resp_parsed),
+                        safe_pretty_json(redact_secrets(resp_parsed)),
                     )
             except Exception:
                 logger.warning(

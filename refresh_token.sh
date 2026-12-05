@@ -27,7 +27,7 @@ fi
 
 # Validate it looks like a JWT (starts with eyJ)
 if [[ "$TOKEN" != eyJ* ]]; then
-    echo "ERROR: Extracted token doesn't look like a JWT: ${TOKEN:0:20}..."
+    echo "ERROR: Extracted token doesn't look like a JWT (value not shown)."
     echo "Check the EVAL_CAPTURE line format in $LOG_FILE"
     exit 1
 fi
@@ -41,7 +41,6 @@ else
     echo "Added EVAL_FHIR_TOKEN to $ENV_FILE"
 fi
 
-echo "Token preview: ${TOKEN:0:40}..."
 echo ""
 echo "Done. Run your evals:"
 echo "  cd eval && python run_evals.py --case tamera_preventive_v1 --verbose"
