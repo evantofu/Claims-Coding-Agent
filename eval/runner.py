@@ -517,16 +517,36 @@ def extract_text_from_a2a_response(a2a_response: dict) -> str:
 # Runner
 # ---------------------------------------------------------------------------
 
+def _task_status_detail(a2a_response: dict, limit: int = 160) -> str:
+    """Short text from result.task.status.message, for retry logs."""
+    try:
+        msg = a2a_response.get("result", {}).get("task", {}).get("status", {}).get("message", {})
+        parts = msg.get("parts", []) if isinstance(msg, dict) else []
+        text = " ".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+        return text[:limit]
+    except Exception:
+        return ""
+
+
 async def run_case(
     case: GoldenCase,
     client: httpx.AsyncClient,
+    retry_events: Optional[list] = None,
 ) -> tuple[Optional[dict], float, int]:
     """
     Send a single golden case to the agent and return the parsed audit log.
 
+    If *retry_events* is a list, one dict is appended per retry:
+        {"reason": "auth_401" | "task_state_failed", "attempt": n,
+         "wait_s": seconds, "detail": short text}
+
     Returns:
         (audit_log_dict, latency_seconds, infra_retries)
+        infra_retries counts TASK_STATE_FAILED retries only (unchanged);
+        retry_events also records the single 401 re-send.
     """
+    if retry_events is None:
+        retry_events = []
     request_body = build_a2a_request(case)
     headers = {
         "Content-Type": "application/json",
@@ -558,6 +578,10 @@ async def run_case(
                 case.case_id,
             )
             _invalidate_token()
+            retry_events.append({
+                "reason": "auth_401", "attempt": 1, "wait_s": 0,
+                "detail": "HTTP 401 from agent; FHIR token invalidated and request re-sent",
+            })
             request_body = build_a2a_request(case)
             start = time.monotonic()
             response = await client.post(
@@ -600,6 +624,10 @@ async def run_case(
 
             infra_retries += 1
             wait = _RETRY_BACKOFF[min(_attempt, len(_RETRY_BACKOFF) - 1)]
+            retry_events.append({
+                "reason": "task_state_failed", "attempt": infra_retries, "wait_s": wait,
+                "detail": _task_status_detail(a2a_response) or "TASK_STATE_FAILED (upstream LLM unavailable)",
+            })
             logger.warning(
                 "Case %s: TASK_STATE_FAILED (upstream 503) — "
                 "retry %d/%d in %ds …",
@@ -663,17 +691,25 @@ async def run_case(
 async def run_all_cases(
     cases: list[GoldenCase],
     parallel: bool = False,
+    retry_events_by_case: Optional[dict] = None,
 ) -> list[tuple[GoldenCase, Optional[dict], float, int]]:
     """
     Run all golden cases against the live agent.
 
+    If *retry_events_by_case* is a dict, it is filled with
+    case_id -> list of retry event dicts (see run_case).
+
     Returns:
         List of (case, audit_log, latency, infra_retries) tuples.
     """
+    if retry_events_by_case is None:
+        retry_events_by_case = {}
+    for case in cases:
+        retry_events_by_case[case.case_id] = []
     async with httpx.AsyncClient() as client:
         if parallel:
             logger.info("Running %d cases in parallel (async)", len(cases))
-            tasks = [run_case(case, client) for case in cases]
+            tasks = [run_case(case, client, retry_events_by_case[case.case_id]) for case in cases]
             results_raw = await asyncio.gather(*tasks)
             return [
                 (case, audit_log, latency, infra_retries)
@@ -684,7 +720,9 @@ async def run_all_cases(
             logger.info("Running %d cases sequentially", len(cases))
             results = []
             for case in cases:
-                audit_log, latency, infra_retries = await run_case(case, client)
+                audit_log, latency, infra_retries = await run_case(
+                    case, client, retry_events_by_case[case.case_id]
+                )
                 results.append((case, audit_log, latency, infra_retries))
                 retry_str = (f"  [{infra_retries} infra retr{'y' if infra_retries == 1 else 'ies'}]"
                              if infra_retries else "")
