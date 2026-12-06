@@ -18,6 +18,7 @@ from starlette.responses import JSONResponse
 
 from shared.fhir_hook import extract_fhir_from_payload
 from shared.logging_utils import redact_headers, redact_secrets, safe_pretty_json, token_fingerprint
+from shared.token_capture import capture_fhir_token
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +201,13 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
             "security_authorized path=%s method=%s key_prefix=%s",
             request.url.path, request.method, api_key[:6],
         )
+
+        # Opt-in (CAPTURE_FHIR_TOKEN_FILE): save the platform's FHIR token for
+        # eval runs. Only after the API key check, so only authorized callers
+        # can write it. The token itself is never logged.
+        if fhir_data:
+            capture_fhir_token(fhir_data.get("fhirToken"))
+
         response = await call_next(request)
 
         # Only post-process JSON responses (not SSE streams).
