@@ -15,6 +15,7 @@ Create `.env` yourself; no `.env.example` is currently tracked. Keep credentials
 | Variable | Purpose |
 |---|---|
 | `GOOGLE_API_KEY` | Gemini access |
+| `GEMINI_MODEL` | Optional. Gemini model for all agents; default `gemini-2.5-flash`. Eval results depend on it |
 | `GOOGLE_GENAI_USE_VERTEXAI` | Set `FALSE` for the API-key configuration shown in the README |
 | `API_KEYS` | Comma-separated valid agent API keys |
 | `API_KEY_PRIMARY`, `API_KEY_SECONDARY` | Optional alternative key slots supported by the middleware |

@@ -3,12 +3,16 @@ eval/chaos_run.py — Stability stress test.
 
 Runs all golden cases N times sequentially and reports:
   - Pass rate per case (default rule; see scorer.EvalResult.PASS_RULE)
-  - Optional strict pass rate (--strict; see scorer.EvalResult.STRICT_PASS_RULE)
+  - Strict pass rate (see scorer.EvalResult.STRICT_PASS_RULE); --strict adds
+    it per case and to the JSON
   - Overall flake rate
   - Retries per iteration and per case, with the reason for each
   - Any non-deterministic failures (passed sometimes, failed others)
 
-The --output JSON records n_cases, runs_per_case, pass_rule, retry_counts
+The model name (GEMINI_MODEL, default gemini-2.5-flash) is printed in the
+header and summary, next to the default and strict pass rates.
+
+The --output JSON records model, n_cases, runs_per_case, pass_rule, retry_counts
 (total and by_reason), per-case counts and one record per agent call.
 
 Usage (from eval/):
@@ -29,6 +33,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -48,6 +53,15 @@ logger = logging.getLogger("chaos_run")
 logger.setLevel(logging.INFO)
 
 from scorer import EvalResult, score
+
+# Same default as shared/model_config.py. runner has already loaded .env, so
+# this reads the GEMINI_MODEL the agent server is configured with, provided the
+# server was started from the same .env.
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+
+
+def _gemini_model() -> str:
+    return os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
 
 
 def _check_token_freshness(n_iterations: int, n_cases: int, avg_seconds_per_case: float = 9.0) -> None:
@@ -125,8 +139,9 @@ def parse_args() -> argparse.Namespace:
                         help="Seconds to sleep between iterations (default: 2.0)")
     parser.add_argument("--strict", action="store_true",
                         help="Also report the strict pass rate (every expected code and "
-                             "required modifier present). The default pass rate, flake "
-                             "rate and exit code are unchanged.")
+                             "required modifier present) per case and in the JSON. The "
+                             "overall strict rate always prints. The default pass rate, "
+                             "flake rate and exit code are unchanged.")
     return parser.parse_args()
 
 
@@ -139,9 +154,11 @@ async def main(args: argparse.Namespace) -> int:
 
     n = args.iterations
     total_runs = n * len(cases)
+    model = _gemini_model()
 
     print(f"\n{'='*60}")
     print(f"CHAOS RUN — {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}")
+    print(f"Model: {model}")
     print(f"Cases: {len(cases)} | Iterations: {n} | Total agent calls: {total_runs} | Sleep: {args.sleep}s")
     print(f"{'='*60}\n")
 
@@ -253,11 +270,11 @@ async def main(args: argparse.Namespace) -> int:
     all_retries   = sum(reasons_total.values())
     strict_passed = sum(sum(v) for v in strict_by_case.values())
 
+    print(f"  Model               : {model}")
     print(f"  Pass rule           : {EvalResult.PASS_RULE}")
     print(f"  Overall pass rate   : {total_passed}/{total_runs} ({100-flake_rate:.1f}%)")
-    if args.strict:
-        print(f"  Strict pass rate    : {strict_passed}/{total_runs} ({100*strict_passed/total_runs:.1f}%)"
-              f"  ← also requires all expected codes + modifiers")
+    print(f"  Strict pass rate    : {strict_passed}/{total_runs} ({100*strict_passed/total_runs:.1f}%)"
+          f"  ← also requires all expected codes + modifiers")
     print(f"  Flake rate          : {total_failed}/{total_runs} ({flake_rate:.1f}%)  ← target: 0.0%")
     print(f"  Infra failures      : {len(infra_failures)}  (unrecoverable after retries)")
     print(f"  Logic/parse failures: {len(logic_failures)}")
@@ -301,6 +318,7 @@ async def main(args: argparse.Namespace) -> int:
     if args.output:
         output_data = {
             "run_at":          datetime.now(timezone.utc).isoformat(),
+            "model":           model,
             "n_cases":         len(cases),
             "case_ids":        [c.case_id for c in cases],
             "runs_per_case":   n,

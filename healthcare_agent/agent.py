@@ -18,6 +18,7 @@ from google.adk.tools.mcp_tool.mcp_toolset import MCPToolset, StreamableHTTPConn
 from google.genai import types
 
 from shared.fhir_hook import extract_fhir_context
+from shared.model_config import get_gemini_model
 from shared.tools import (
     get_active_conditions,
     get_active_medications,
@@ -53,7 +54,7 @@ mcp_toolset = MCPToolset(
 
 root_agent = Agent(
     name="claims_coding_agent",
-    model="gemini-2.5-flash",
+    model=get_gemini_model(),
     generate_content_config=types.GenerateContentConfig(
         temperature=0.0,
         thinking_config=types.ThinkingConfig(thinking_budget=0),

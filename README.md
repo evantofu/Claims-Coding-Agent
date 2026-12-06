@@ -53,6 +53,8 @@ Create a `.env` file in the repository root. The repository currently does not i
 ```dotenv
 GOOGLE_API_KEY=your-google-api-key
 GOOGLE_GENAI_USE_VERTEXAI=FALSE
+# Optional: Gemini model for all agents (default: gemini-2.5-flash)
+# GEMINI_MODEL=gemini-2.5-flash
 API_KEYS=your-local-agent-key
 CLAIMS_MCP_URL=http://localhost:5000/mcp
 HEALTHCARE_AGENT_URL=http://localhost:8001
@@ -132,16 +134,19 @@ The evaluation calls the live agent, Gemini, the FHIR server and the rules MCP s
 
 What the run reports:
 
+- **Model**: the run prints the model name (`GEMINI_MODEL`, default `gemini-2.5-flash`) next to the default and strict pass rates, and records it as `model` in the results file.
 - **Default pass rule** (unchanged): F1 ≥ 0.80 on (CPT, modifier) pairs and no prohibited code. A call can pass while missing an expected code. The flake rate and exit code use this rule.
 - **Strict pass rule** (`--strict`, optional): the default rule, plus every expected (CPT, modifier) pair and every required modifier pair present. Report it next to the default number, not instead of it.
 - **Retries**: each iteration prints how many retries happened and why: `task_state_failed` (upstream model unavailable, retried up to 3 times with backoff) or `auth_401` (token rejected, re-sent once).
-- **Results file** (`--output`): `n_cases`, `case_ids`, `runs_per_case`, `total_calls`, `pass_rule`, `strict.pass_rule`/`strict.passes`, `retry_counts.total` and `retry_counts.by_reason`, per-case counts, and one record per call in `runs`. `total_retries` is kept for older reports and counts only `task_state_failed` retries.
+- **Results file** (`--output`): `model`, `n_cases`, `case_ids`, `runs_per_case`, `total_calls`, `pass_rule`, `strict.pass_rule`/`strict.passes`, `retry_counts.total` and `retry_counts.by_reason`, per-case counts, and one record per call in `runs`. `total_retries` is kept for older reports and counts only `task_state_failed` retries.
 
 For a single pass over the cases, use `python eval/run_evals.py` (see [Development and Evaluation](docs/DEVELOPMENT.md)).
 
 > **Note:** [`eval/chaos_final.json`](eval/chaos_final.json) is an older **4-case** run (20 iterations, 80 calls, April 22, 2026), recorded before the six-case suite and before these fields existed. Do not compare it directly with six-case results.
 
 ### Recorded repeated-run benchmark
+
+> **Results depend on the model.** The 150/150 run below was recorded on `gemini-2.5-flash`. A run with a different `GEMINI_MODEL` can score differently, so compare results only when the recorded `model` matches.
 
 The terminal screenshot below records **150/150 passing calls**: six scenarios run 25 times each, with **zero flakes, infrastructure failures, logic/parse failures, or infrastructure retries**.
 
