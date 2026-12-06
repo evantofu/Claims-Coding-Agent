@@ -36,6 +36,7 @@ a2a_app = create_a2a_app(
         {"name": "patient/MedicationRequest.rs", "required": True},   # via healthcare_agent
         {"name": "patient/Condition.rs",         "required": True},   # via healthcare_agent
         {"name": "patient/Observation.rs",       "required": True},   # via healthcare_agent
+        {"name": "patient/DocumentReference.rs", "required": True},   # via healthcare_agent
     ],
     skills=[
         AgentSkill(

@@ -17,7 +17,8 @@ from starlette.requests import Request  # kept for type hints in dispatch signat
 from starlette.responses import JSONResponse
 
 from shared.fhir_hook import extract_fhir_from_payload
-from shared.logging_utils import redact_headers, safe_pretty_json, token_fingerprint
+from shared.logging_utils import redact_headers, redact_secrets, safe_pretty_json, token_fingerprint
+from shared.token_capture import capture_fhir_token
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +139,8 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
                 "incoming_http_request path=%s method=%s headers=%s\npayload=\n%s",
                 request.url.path, request.method,
                 safe_pretty_json(redact_headers(dict(request.headers))),
-                safe_pretty_json(parsed) if parsed else body_text,
+                safe_pretty_json(redact_secrets(parsed)) if parsed
+                else (f"[unparsed body, {len(body_text)} chars — not logged]" if body_text else ""),
             )
 
         # Bridge FHIR metadata from message.metadata → params.metadata so that
@@ -199,6 +201,13 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
             "security_authorized path=%s method=%s key_prefix=%s",
             request.url.path, request.method, api_key[:6],
         )
+
+        # Opt-in (CAPTURE_FHIR_TOKEN_FILE): save the platform's FHIR token for
+        # eval runs. Only after the API key check, so only authorized callers
+        # can write it. The token itself is never logged.
+        if fhir_data:
+            capture_fhir_token(fhir_data.get("fhirToken"))
+
         response = await call_next(request)
 
         # Only post-process JSON responses (not SSE streams).
@@ -261,7 +270,7 @@ class ApiKeyMiddleware(BaseHTTPMiddleware):
                     logger.info(
                         "outgoing_response status=%s content_type=%s\nbody=\n%s",
                         response.status_code, content_type,
-                        safe_pretty_json(resp_parsed),
+                        safe_pretty_json(redact_secrets(resp_parsed)),
                     )
             except Exception:
                 logger.warning(

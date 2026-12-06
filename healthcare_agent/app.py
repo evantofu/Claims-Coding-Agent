@@ -38,6 +38,7 @@ a2a_app = create_a2a_app(
         {"name": "patient/MedicationRequest.rs", "required": True},
         {"name": "patient/Condition.rs",         "required": True},
         {"name": "patient/Observation.rs",       "required": True},
+        {"name": "patient/DocumentReference.rs", "required": True},  # get_clinical_documents
     ],
     skills=[
         AgentSkill(
@@ -55,8 +56,9 @@ a2a_app = create_a2a_app(
             name="denial-prediction",
             description=(
                 "Runs a pre-flight denial check for each CPT code against CMS baseline "
-                "rules and payer-specific policy PDFs. Flags hard stops, auto-applies "
-                "required modifiers, and cites the payer PDF section that requires them."
+                "rules and payer-specific policy evidence. Flags hard stops, auto-applies "
+                "required modifiers, and quotes payer evidence only when the rules "
+                "server returns it."
             ),
             tags=["claims", "denial", "modifiers", "payer-rules", "billing"],
         ),

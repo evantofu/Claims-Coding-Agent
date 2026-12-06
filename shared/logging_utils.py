@@ -122,3 +122,30 @@ def token_fingerprint(token: str) -> str:
         return "empty"
     digest = hashlib.sha256(token.encode()).hexdigest()[:12]
     return f"len={len(token)} sha256={digest}"
+
+
+_SENSITIVE_KEYS = {
+    "fhirtoken", "fhir_token", "access_token", "refresh_token",
+    "client_secret", "authorization", "x-api-key", "api_key", "token",
+}
+
+
+def redact_secrets(value):
+    """
+    Return a deep copy of *value* with token/key fields replaced by a fingerprint.
+
+    Use before logging any request payload, session state or LLM request that
+    may carry FHIR credentials (e.g. A2A metadata.fhirToken). Never mutates
+    the input.
+    """
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if str(k).lower() in _SENSITIVE_KEYS and isinstance(v, str):
+                out[k] = f"[REDACTED {token_fingerprint(v)}]"
+            else:
+                out[k] = redact_secrets(v)
+        return out
+    if isinstance(value, (list, tuple)):
+        return [redact_secrets(v) for v in value]
+    return value
