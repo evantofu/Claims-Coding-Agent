@@ -122,7 +122,7 @@ The evaluation calls the live agent, Gemini, the FHIR server and the rules MCP s
    # EVAL_FHIR_TOKEN_URL=...  plus EVAL_FHIR_REFRESH_TOKEN, or EVAL_FHIR_CLIENT_ID + EVAL_FHIR_CLIENT_SECRET
    ```
 
-   The agent no longer prints the FHIR token to its log, so `refresh_token.sh` can no longer pick a token up from the agent log. Get a test token from your FHIR environment, or use the token-URL refresh options above.
+   The agent no longer prints the FHIR token to its log, so `refresh_token.sh` no longer works. To get a token, start the agent with `CAPTURE_FHIR_TOKEN_FILE` set and trigger one call from Prompt Opinion; see [Getting a FHIR token for evaluations](docs/DEVELOPMENT.md#getting-a-fhir-token-for-evaluations). Remove `EVAL_FHIR_TOKEN` from `.env` if you export it in the shell instead, because the runner lets `.env` override the shell.
 
 3. From the repository root, run all six cases 25 times each (150 agent calls, about 25 minutes):
 
