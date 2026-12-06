@@ -18,7 +18,7 @@ from google.adk.tools.mcp_tool.mcp_toolset import MCPToolset, StreamableHTTPConn
 from google.genai import types
 
 from shared.fhir_hook import extract_fhir_context
-from shared.model_config import get_gemini_model
+from shared.model_config import get_gemini_model, minimal_thinking_config
 from shared.tools import (
     get_active_conditions,
     get_active_medications,
@@ -57,7 +57,7 @@ root_agent = Agent(
     model=get_gemini_model(),
     generate_content_config=types.GenerateContentConfig(
         temperature=0.0,
-        thinking_config=types.ThinkingConfig(thinking_budget=0),
+        thinking_config=minimal_thinking_config(get_gemini_model()),
     ),
     description=(
         "A medical billing specialist that reads a patient's FHIR clinical record, "
