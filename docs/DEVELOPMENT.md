@@ -164,3 +164,11 @@ These are implementation-specific compatibility layers. Check the installed SDK 
 The repository includes a Dockerfile for managed container hosting such as Google Cloud Run. Choose `AGENT_MODULE` and `PORT` for the service being deployed. Configure Gemini and agent API keys in the host's secret/environment settings, publish the service URL in its agent card, and register that URL with Prompt Opinion.
 
 Validate discovery, authentication, FHIR access, MCP reachability, and a test encounter after deployment. Hosting and model usage depend on your provider account and pricing; no free-tier guarantee is assumed.
+
+## Troubleshooting
+
+- **401 Unauthorized:** set `API_KEYS` and send a matching `X-API-Key` header.
+- **FHIR context missing:** use the configured platform or supply FHIR metadata in the A2A request. A patient ID alone does not grant access.
+- **MCP connection fails:** confirm the companion server is running and its port matches `CLAIMS_MCP_URL`.
+- **No payer citations:** start Chroma and ingest the relevant policy documents in the companion repository.
+- **Rate limits or expired tokens:** reduce evaluation frequency and refresh your authorized test credentials.

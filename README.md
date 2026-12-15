@@ -134,12 +134,4 @@ For a single pass over the cases, use `python eval/run_evals.py` (see [Developme
 
 > **Note:** [`eval/chaos_final.json`](eval/chaos_final.json) is an older **4-case** run (20 iterations, 80 calls, April 22, 2026), recorded before the six-case suite and before these fields existed. Do not compare it directly with six-case results.
 
-## Troubleshooting
-
-- **401 Unauthorized:** set `API_KEYS` and send a matching `X-API-Key` header.
-- **FHIR context missing:** use the configured platform or supply FHIR metadata in the A2A request; a patient ID alone does not grant access.
-- **MCP connection fails:** confirm the companion server is running and its port matches `CLAIMS_MCP_URL`.
-- **No payer citations:** start Chroma and ingest the relevant policy documents in the companion repository.
-- **Rate limits or expired tokens:** reduce evaluation frequency and refresh your authorized test credentials.
-
-See [Development and Evaluation](docs/DEVELOPMENT.md) for configuration details, FHIR request metadata, Docker, compatibility shims, and evaluation commands.
+See [Development and Evaluation](docs/DEVELOPMENT.md) for configuration details, FHIR request metadata, Docker, compatibility shims, evaluation commands, and [troubleshooting](docs/DEVELOPMENT.md#troubleshooting).
