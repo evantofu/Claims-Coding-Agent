@@ -167,7 +167,8 @@ Validate discovery, authentication, FHIR access, MCP reachability, and a test en
 
 ## Troubleshooting
 
-- **401 Unauthorized:** set `API_KEYS` and send a matching `X-API-Key` header.
+- **401 Unauthorized** — Include the `X-API-Key` header in the request.
+- **403 Forbidden** — Check that the header value matches a key in the running agent’s `API_KEYS` list. Restart the agent after changing that list.
 - **FHIR context missing:** use the configured platform or supply FHIR metadata in the A2A request. A patient ID alone does not grant access.
 - **MCP connection fails:** confirm the companion server is running and its port matches `CLAIMS_MCP_URL`.
 - **No payer citations:** start Chroma and ingest the relevant policy documents in the companion repository.
