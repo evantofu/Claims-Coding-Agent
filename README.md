@@ -4,25 +4,33 @@ Claims AI Agent is a Python prototype built with Google ADK and Gemini that read
 
 [Devpost project](https://devpost.com/software/claims-ai-agent) · [Watch the demo](https://www.youtube.com/watch?v=X0_MR93zi7k) · [Rules and retrieval backend](https://github.com/evantofu/Claims-Rules-MCP)
 
-## How to use
+## From encounter to coding summary
 
-The [demo video](https://www.youtube.com/watch?v=X0_MR93zi7k) shows the agent inside Prompt Opinion. Running the complete workflow requires a configured Prompt Opinion/FHIR environment and the companion MCP server.
+Prompt Opinion supplies a test patient's FHIR context. The agent retrieves clinical notes and demographics, proposes procedure codes, then asks the rules server for eligibility checks, modifiers and payer evidence. The summary lists supporting documentation, rejected codes and unresolved questions.
 
-### 1. Select a patient encounter
+This hackathon prototype uses a limited ruleset and demo-specific payer fallbacks. A reviewer should verify every suggestion.
 
-In a configured Prompt Opinion workspace, select a test patient and ask the agent to code the encounter. The platform supplies the patient's FHIR server, access token, and patient ID as request metadata.
+## Project structure
 
-### 2. Review the clinical documentation
+| Folder | Purpose |
+|---|---|
+| `healthcare_agent/` | Claims-coding agent and clinical-document tools |
+| `general_agent/` | Supporting date/time and small ICD-10 reference example |
+| `orchestrator/` | Delegation to the specialist agents |
+| `shared/` | A2A app factory, API-key middleware, FHIR context, and shared tools |
+| `eval/` | Golden cases, response parsing, scoring, and repeated-run evaluation |
 
-The agent retrieves demographics and clinical notes, with tools for conditions, medications, observations, and coverage. It uses the documented services to propose procedure codes.
+The project extends the Prompt Opinion ADK examples. The other agents and shared infrastructure are retained alongside the claims-specific implementation.
 
-### 3. Check billing requirements
+## Evaluation
 
-For each proposed code, the agent calls the companion MCP server for CMS baseline rules and available payer-policy evidence. The response can identify eligibility issues, modifier requirements, and missing documentation.
+The recorded Gemini 2.5 Flash run passed all 150 calls with zero retries. Each of six scenarios ran 25 times. This measures repeatability on a small test set and cannot establish clinical accuracy.
 
-### 4. Inspect the coding summary
+The current scorer requires code/modifier F1 ≥ 0.80 and no prohibited codes. A pass can still include a mismatch.
 
-Review the proposed codes, modifiers, clinical evidence, removed codes, and documentation flags. This is a hackathon/research prototype; its output requires review before any real billing use.
+![Terminal output showing six claims-agent scenarios passing 25 out of 25 calls each, 150 out of 150 overall, with zero retries](docs/claims-agent-150-call-benchmark.png)
+
+A [separate four-scenario run](eval/chaos_final.json) passed 77 of 80 calls. Compare runs using the same model and cases.
 
 ## Prerequisites
 
@@ -90,25 +98,7 @@ adk web .
 
 Open [localhost:8000](http://localhost:8000). The local UI is useful for inspecting agents, but it does not automatically supply the FHIR metadata used by the complete platform workflow.
 
-## Project structure
-
-| Folder | Purpose |
-|---|---|
-| `healthcare_agent/` | Claims-coding agent and clinical-document tools |
-| `general_agent/` | Supporting date/time and small ICD-10 reference example |
-| `orchestrator/` | Delegation to the specialist agents |
-| `shared/` | A2A app factory, API-key middleware, FHIR context, and shared tools |
-| `eval/` | Golden cases, response parsing, scoring, and repeated-run evaluation |
-
-The project extends the Prompt Opinion ADK examples. The other agents and shared infrastructure are retained alongside the claims-specific implementation.
-
-## Evaluation
-
-Six golden-case files cover preventive visits, Medicare wellness, pediatric care, chronic care, asthma, and wrong-code correction. The evaluation code measures code precision/recall/F1, modifier accuracy, prohibited-code violations, and latency. Repeated-run reports track variability and retries.
-
-Historical reports in the repository cover different versions and case sets. They should not be treated as a current score or evidence of general clinical accuracy. See [Development and Evaluation](docs/DEVELOPMENT.md) to configure the live dependencies and regenerate results.
-
-### How to run the evaluation
+## Reproduce the evaluation
 
 The evaluation calls the live agent, Gemini, the FHIR server and the rules MCP server, so it needs your own keys and test credentials. It is not an offline test suite.
 
@@ -144,28 +134,6 @@ For a single pass over the cases, use `python eval/run_evals.py` (see [Developme
 
 > **Note:** [`eval/chaos_final.json`](eval/chaos_final.json) is an older **4-case** run (20 iterations, 80 calls, April 22, 2026), recorded before the six-case suite and before these fields existed. Do not compare it directly with six-case results.
 
-### Recorded repeated-run benchmark
-
-> **Results depend on the model.** The 150/150 run below was recorded on `gemini-2.5-flash`. A run with a different `GEMINI_MODEL` can score differently, so compare results only when the recorded `model` matches.
-
-The terminal screenshot below records **150/150 passing calls**: six scenarios run 25 times each, with **zero flakes, infrastructure failures, logic/parse failures, or infrastructure retries**.
-
-![Terminal output showing six claims-agent scenarios passing 25 out of 25 calls each, 150 out of 150 overall, with zero retries](docs/claims-agent-150-call-benchmark.png)
-
-| Scenario | Passing calls | Retries |
-|---|---:|---:|
-| Asthma | 25/25 | 0 |
-| Medicare wellness | 25/25 | 0 |
-| Wrong-code correction | 25/25 | 0 |
-| Pediatric care | 25/25 | 0 |
-| Chronic care | 25/25 | 0 |
-| Preventive care | 25/25 | 0 |
-| **Total** | **150/150** | **0** |
-
-This is screenshot evidence of one recorded run, rather than a newly reproduced evaluation. The current scorer passes at code/modifier F1 ≥ 0.80 with no prohibited-code violations; a passing call is not necessarily an exact match. Repeats measure consistency on six scenarios, not performance on 150 distinct cases or general clinical accuracy.
-
-The checked-in [`eval/chaos_final.json`](eval/chaos_final.json) describes a **separate** four-scenario run on April 22, 2026: 77/80 passes and zero retries. Do not combine those results with the screenshot benchmark.
-
 ## Troubleshooting
 
 - **401 Unauthorized:** set `API_KEYS` and send a matching `X-API-Key` header.
@@ -173,9 +141,5 @@ The checked-in [`eval/chaos_final.json`](eval/chaos_final.json) describes a **se
 - **MCP connection fails:** confirm the companion server is running and its port matches `CLAIMS_MCP_URL`.
 - **No payer citations:** start Chroma and ingest the relevant policy documents in the companion repository.
 - **Rate limits or expired tokens:** reduce evaluation frequency and refresh your authorized test credentials.
-
-## Development notes
-
-The bundled rules cover a limited set of codes, payer evidence depends on the loaded documents, and the agent contains demo-specific instructions and payer fallbacks. Broader datasets need additional validation.
 
 See [Development and Evaluation](docs/DEVELOPMENT.md) for configuration details, FHIR request metadata, Docker, compatibility shims, and evaluation commands.
